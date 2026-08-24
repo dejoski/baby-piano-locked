@@ -233,19 +233,20 @@ function exitLock(){
  try{ document.exitPointerLock(); }catch{}
  try{ navigator.keyboard.unlock(); }catch{}
 }
-let unlockBuffer=""; let exitTaps=0, lastTap=0;
+let heldKeys=new Set(); let unlockBuffer=""; let exitTaps=0, lastTap=0;
 document.addEventListener("keydown", (ev)=>{
- if(!locked) return;
+ if(!locked) return; if(ev.repeat) return; if(heldKeys.has(ev.code)) return; heldKeys.add(ev.code);
  ev.preventDefault(); ev.stopPropagation();
  unlockBuffer=(unlockBuffer+ev.key.toLowerCase()).slice(-6);
  if(unlockBuffer==="unlock") { exitLock(); unlockBuffer=""; return; }
  nextNote(ev); return false;
 },{capture:true});
-document.addEventListener("keyup", e=>{ if(locked){ e.preventDefault(); e.stopPropagation(); }},{capture:true});
+document.addEventListener("keyup", e=>{ heldKeys.delete(e.code); if(locked){ e.preventDefault(); e.stopPropagation(); }},{capture:true});
 document.addEventListener("keypress", e=>{ if(locked){ e.preventDefault(); e.stopPropagation(); }},{capture:true});
 document.addEventListener("contextmenu", e=>{ if(locked) e.preventDefault(); });
 document.addEventListener("mousedown", e=>{ if(locked){ nextNote(e); }});
 document.addEventListener("touchstart", e=>{ if(locked){ e.preventDefault(); const t=e.touches[0]; nextNote(t); }},{passive:false});
+window.addEventListener("blur", ()=> heldKeys.clear());
 window.addEventListener("beforeunload", e=>{ if(locked){ e.preventDefault(); e.returnValue=""; }});
 document.addEventListener("fullscreenchange", ()=>{ if(locked && !document.fullscreenElement){ setTimeout(()=>{ if(locked) document.documentElement.requestFullscreen().catch(()=>{}); },300); }});
 document.getElementById("enterBtn").onclick=enterLock;
