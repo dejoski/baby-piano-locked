@@ -297,8 +297,8 @@ document.addEventListener("keydown", (ev)=>{
 document.addEventListener("keyup", e=>{ heldKeys.delete(e.code); if(locked){ e.preventDefault(); e.stopPropagation(); }},{capture:true});
 document.addEventListener("keypress", e=>{ if(locked){ e.preventDefault(); e.stopPropagation(); }},{capture:true});
 document.addEventListener("contextmenu", e=>{ if(locked) e.preventDefault(); });
-document.addEventListener("mousedown", e=>{ if(locked){ nextNote(e); }});
-document.addEventListener("touchstart", e=>{ if(locked){ e.preventDefault(); const t=e.touches[0]; nextNote(t); }},{passive:false});
+document.addEventListener("mousedown", e=>{ if(!locked) return; if(e.target.closest("#controls, #songs, .topbar")) return; nextNote(e); });
+document.addEventListener("touchstart", e=>{ if(!locked) return; if(e.target.closest("#controls, #songs, .topbar")) return; e.preventDefault(); const t=e.touches[0]; nextNote(t); },{passive:false});
 window.addEventListener("blur", ()=> heldKeys.clear());
 window.addEventListener("beforeunload", e=>{ if(locked){ e.preventDefault(); e.returnValue=""; }});
 document.addEventListener("fullscreenchange", ()=>{ if(locked && !document.fullscreenElement){ setTimeout(()=>{ if(locked) document.documentElement.requestFullscreen().catch(()=>{}); },300); }});
@@ -310,11 +310,11 @@ document.getElementById("exitBtn").onclick=()=>{
    const b=document.getElementById("exitBtn"); b.textContent="Tap "+(5-exitTaps)+" more"; setTimeout(()=>b.textContent="UNLOCK",900);
  }
 };
-document.getElementById("app").addEventListener("click", e=>{ if(locked) nextNote(e); });
+// app click removed - mousedown/touchstart handles taps (prevents double note)
 function renderControls(){
- const sg=document.getElementById("soundGroup"); if(sg){ sg.innerHTML='<label>SOUND</label>'; Object.keys(SOUNDS).forEach(k=>{ const b=document.createElement("button"); b.className="ctrlBtn"+(k===soundKey?" active":""); b.textContent=SOUNDS[k].emoji+" "+k; b.onclick=()=>{ soundKey=k; localStorage.setItem("baby-sound",k); sg.querySelectorAll(".ctrlBtn").forEach(x=>x.classList.remove("active")); b.classList.add("active"); buildPiano(); }; sg.appendChild(b); }); }
- const ig=document.getElementById("intensityGroup"); if(ig){ ig.innerHTML='<label>INTENSITY</label>'; Object.keys(INTENSITY).forEach(k=>{ const b=document.createElement("button"); b.className="ctrlBtn"+(k===intensityKey?" active":""); b.textContent=INTENSITY[k].label; b.onclick=()=>{ intensityKey=k; localStorage.setItem("baby-intensity",k); ig.querySelectorAll(".ctrlBtn").forEach(x=>x.classList.remove("active")); b.classList.add("active"); }; ig.appendChild(b); }); }
- const songsDiv=document.getElementById("songs"); songsDiv.innerHTML=""; Object.keys(SONGS).forEach(k=>{ const b=document.createElement("button"); b.className="songBtn"+(k===songKey?" active":""); b.textContent=k; b.onclick=()=>{ songKey=k; idx=0; combo=0; document.querySelectorAll(".songBtn").forEach(x=>x.classList.remove("active")); b.classList.add("active"); updateUI(); highlightNext(); }; songsDiv.appendChild(b); });
+ const sg=document.getElementById("soundGroup"); if(sg){ sg.innerHTML='<label>SOUND</label>'; Object.keys(SOUNDS).forEach(k=>{ const b=document.createElement("button"); b.className="ctrlBtn"+(k===soundKey?" active":""); b.textContent=SOUNDS[k].emoji+" "+k; b.onclick=(e)=>{ e.stopPropagation(); soundKey=k; localStorage.setItem("baby-sound",k); sg.querySelectorAll(".ctrlBtn").forEach(x=>x.classList.remove("active")); b.classList.add("active"); buildPiano(); }; sg.appendChild(b); }); }
+ const ig=document.getElementById("intensityGroup"); if(ig){ ig.innerHTML='<label>INTENSITY</label>'; Object.keys(INTENSITY).forEach(k=>{ const b=document.createElement("button"); b.className="ctrlBtn"+(k===intensityKey?" active":""); b.textContent=INTENSITY[k].label; b.onclick=(e)=>{ e.stopPropagation(); intensityKey=k; localStorage.setItem("baby-intensity",k); ig.querySelectorAll(".ctrlBtn").forEach(x=>x.classList.remove("active")); b.classList.add("active"); }; ig.appendChild(b); }); }
+ const songsDiv=document.getElementById("songs"); songsDiv.innerHTML=""; Object.keys(SONGS).forEach(k=>{ const b=document.createElement("button"); b.className="songBtn"+(k===songKey?" active":""); b.textContent=k; b.onclick=(e)=>{ e.stopPropagation(); songKey=k; idx=0; combo=0; document.querySelectorAll(".songBtn").forEach(x=>x.classList.remove("active")); b.classList.add("active"); updateUI(); highlightNext(); }; songsDiv.appendChild(b); });
  const vol=document.getElementById("vol"), vv=document.getElementById("volVal"); if(vol){ vol.value=volume; vv.textContent=volume+"%"; vol.oninput=()=>{ volume=parseInt(vol.value); vv.textContent=volume+"%"; localStorage.setItem("baby-vol",volume); if(masterGain) masterGain.gain.value=volume/100; ensureAudio(); }; }
 }
 renderControls();
