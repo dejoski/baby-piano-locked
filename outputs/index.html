@@ -108,6 +108,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0b0b1e;font-family:
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-4px)}}
 #hint{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:5;color:rgba(255,255,255,.28);font-size:10px;letter-spacing:.1em;white-space:nowrap;font-weight:700}
 @media (max-width:640px){ #piano{gap:6px} .key{border-radius:16px;padding:10px 4px 12px} .key .emoji{font-size:22px} }
+#pianoWrap { touch-action:none; }
+@media(prefers-reduced-motion:reduce) {
+  #app *, #app { animation:none !important; transition:none !important; }
+}
 </style>
 </head>
 <body>
@@ -118,9 +122,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0b0b1e;font-family:
   <div id="lockScreen">
     <div class="badge">🔒 KIDS LOCK MODE</div>
     <h1><span>BABY</span> PIANO</h1>
-    <p class="lockSub">Tap to lock — every tap plays the next note!<br><b style="color:#ffd93d">Low notes on the left, high notes on the right.</b></p>
+    <p class="lockSub">Tap anywhere to follow a tune, or play your own notes.<br><b style="color:#ffd93d">Low notes on the left, high notes on the right.</b></p>
     <button class="bigBtn" id="enterBtn">▶ TAP TO PLAY</button>
-    <p class="hint">We block Back / Refresh / Esc. &nbsp;•&nbsp; Parents: tap UNLOCK 5× or type <b>unlock</b></p>
+    <p class="hint">Parents can press Esc, tap UNLOCK 5× or type <b>unlock</b></p>
   </div>
 
   <div class="topbar">
@@ -132,7 +136,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0b0b1e;font-family:
     </div>
   </div>
 
-  <div id="controls"><div class="ctrlGroup" id="soundGroup"><label>SOUND</label></div><div class="ctrlGroup" id="intensityGroup"><label>INTENSITY</label></div><div class="ctrlGroup volWrap"><label>VOL</label><input id="vol" type="range" min="0" max="100" value="85"><span id="volVal">85%</span></div></div><div id="lyrics">
+  <div id="controls"><button class="ctrlBtn" id="freePlay" aria-pressed="false">Free play</button><div class="ctrlGroup" id="soundGroup"><label>SOUND</label></div><div class="ctrlGroup" id="intensityGroup"><label>INTENSITY</label></div><div class="ctrlGroup volWrap"><label>VOL</label><input id="vol" type="range" min="0" max="100" value="85"><span id="volVal">85%</span></div></div><div id="lyrics">
     <div id="lyricsMain">Twin- kle</div>
     <div id="lyricsSub">✦ tap any key — next note lights up ✦</div>
   </div>
@@ -205,11 +209,38 @@ const INTENSITY={
 }
 
 let songKey="Twinkle Twinkle", idx=0;
-let audio, masterGain, combo=0; let soundKey = localStorage.getItem("baby-sound") || "Piano"; let intensityKey = localStorage.getItem("baby-intensity") || "Fun"; let volume = parseInt(localStorage.getItem("baby-vol")||"85");
+function setting(key, fallback){
+ try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
+}
+function persist(key, value){
+ try { localStorage.setItem(key, value); } catch { /* private browsing */ }
+}
+let audio, masterGain, combo=0, freePlay=false;
+let soundKey=setting("baby-sound","Piano"), intensityKey=setting("baby-intensity","Fun");
+if(!Object.hasOwn(SOUNDS,soundKey)) soundKey="Piano";
+if(!Object.hasOwn(INTENSITY,intensityKey)) intensityKey="Fun";
+const storedVolume=Number(setting("baby-vol","85"));
+let volume=Number.isFinite(storedVolume) ? Math.max(0, Math.min(100, storedVolume)) : 85;
+const quietMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)");
+const playKeys=["KeyA","KeyS","KeyD","KeyF","KeyG","KeyH","KeyJ","KeyK"];
 
-function ensureAudio(){ if(!audio){ audio=new (window.AudioContext||window.webkitAudioContext)(); masterGain=audio.createGain(); masterGain.gain.value=volume/100; masterGain.connect(audio.destination); } if(audio.state==="suspended") audio.resume(); masterGain.gain.value=volume/100; }
+function ensureAudio(){
+ try {
+   if(!audio){
+     audio=new (window.AudioContext||window.webkitAudioContext)();
+     masterGain=audio.createGain();
+     const limiter=audio.createDynamicsCompressor();
+     masterGain.connect(limiter);
+     limiter.connect(audio.destination);
+   }
+   if(audio.state==="suspended") audio.resume().catch(()=>{});
+   masterGain.gain.value=volume/100;
+   return true;
+ } catch { return false; }
+}
 function playMidi(midi){
- ensureAudio(); const v=volume/100; SOUNDS[soundKey].play(audio,midi,v);
+ if(!ensureAudio() || !volume) return;
+ SOUNDS[soundKey].play(audio,midi,1);
 }
 function midiToKeyIndex(midi){
  let best=0, bestDist=999;
@@ -231,10 +262,20 @@ function highlightNext(){
  const s=SONGS[songKey]; const nextMidi = s.notes[idx % s.notes.length];
  const nextIdx = midiToKeyIndex(nextMidi);
  document.querySelectorAll(".key").forEach(k=>{
-   k.classList.toggle("next", parseInt(k.dataset.idx)===nextIdx);
+   k.classList.toggle("next", !freePlay && parseInt(k.dataset.idx)===nextIdx);
  });
 }
 function updateUI(){
+ document.getElementById("progress").hidden=freePlay;
+ document.getElementById("lyricsSub").textContent=freePlay
+   ? "Play the keys below or use A S D F G H J K" : "✦ tap any key — next note lights up ✦";
+ if(freePlay){
+   document.getElementById("songName").textContent="Free play";
+   document.getElementById("noteCount").textContent="";
+   document.getElementById("lyricsMain").textContent="Your turn!";
+   document.getElementById("combo").textContent="⭐ x"+combo;
+   return;
+ }
  const s=SONGS[songKey];
  document.getElementById("songName").textContent=songKey;
  document.getElementById("noteCount").textContent=(idx%s.notes.length+1)+" / "+s.notes.length;
@@ -245,8 +286,9 @@ function updateUI(){
  document.getElementById("combo").textContent="⭐ x"+(combo+1);
 }
 function particle(x,y,color, nOverride){
+ if(quietMotion?.matches || !locked) return;
  const cfg=INTENSITY[intensityKey]; const c=document.getElementById("particles"); const n=nOverride || cfg.particles;
- for(let i=0;i<n;i++){ const d=document.createElement("div"); d.className="dot"; d.style.left=(x+(Math.random()*60-30))+"px"; d.style.top=y+"px"; d.style.background=color; d.style.width=(12+Math.random()*10)+"px"; d.style.height=d.style.width; c.appendChild(d); setTimeout(()=>d.remove(),780); }
+ for(let i=0;i<n && c.childElementCount<160;i++){ const d=document.createElement("div"); d.className="dot"; d.style.left=(x+(Math.random()*60-30))+"px"; d.style.top=y+"px"; d.style.background=color; d.style.width=(12+Math.random()*10)+"px"; d.style.height=d.style.width; c.appendChild(d); setTimeout(()=>d.remove(),780); }
 }
 function flashKeyForMidi(midi){
  const idxM = midiToKeyIndex(midi);
@@ -259,6 +301,22 @@ function flashKeyForMidi(midi){
  particle(rect.left+rect.width/2, rect.top+rect.height*0.2, col);
 }
 function nextNote(e){
+ if(freePlay){
+   const tile=e?.target?.closest?.(".key");
+   let key=tile ? Number(tile.dataset.idx) : playKeys.indexOf(e?.code);
+   if(key<0 && Number.isFinite(e?.clientX)){
+     const box=document.getElementById("piano").getBoundingClientRect();
+     key=Math.floor((e.clientX-box.left)*WHITE_MIDIS.length/Math.max(1,box.width));
+   }
+   if(key<0 && e?.code) key=combo%WHITE_MIDIS.length;
+   key=Math.max(0,Math.min(WHITE_MIDIS.length-1,key));
+   const note=WHITE_MIDIS[key];
+   playMidi(note); flashKeyForMidi(note);
+   combo=Math.min(combo+1,999);
+   document.getElementById("lyricsMain").textContent=WHITE_NAMES[key];
+   document.getElementById("combo").textContent="⭐ x"+combo;
+   return;
+ }
  const s=SONGS[songKey];
  const midi=s.notes[idx % s.notes.length];
  playMidi(midi);
@@ -266,29 +324,70 @@ function nextNote(e){
  idx++; combo=Math.min(combo+1,999);
  updateUI(); highlightNext();
  const cfg=INTENSITY[intensityKey];
+ if(quietMotion?.matches) return;
  if(cfg.shake && idx%4===0){ document.getElementById("app").classList.remove("shake"); void document.getElementById("app").offsetWidth; document.getElementById("app").classList.add("shake"); }
  if(cfg.flash && idx%8===0){ document.body.style.background="#fff"; setTimeout(()=>document.body.style.background="",90); }
  if(idx % s.notes.length===0){ for(let i=0;i<cfg.confetti;i++) setTimeout(()=>particle(Math.random()*innerWidth, innerHeight*0.35, COLORS[i%COLORS.length], 3), i*38); if(navigator.vibrate) navigator.vibrate([40,30,40]); } else if(navigator.vibrate) navigator.vibrate(28);
  if(e && e.clientX){ particle(e.clientX, e.clientY, COLORS[midiToKeyIndex(midi)]); }
 }
-let locked=false;
+let locked=false, wakeLock=null, session=0;
+async function keepAwake(){
+ const current=session;
+ if(!locked || document.hidden || wakeLock || !navigator.wakeLock) return;
+ try {
+   const lock=await navigator.wakeLock.request("screen");
+   if(!locked || document.hidden || current!==session || wakeLock){ await lock.release(); return; }
+   wakeLock=lock;
+   lock.addEventListener("release",()=>{ if(wakeLock===lock) wakeLock=null; });
+ } catch { /* optional browser feature */ }
+}
+function releaseScreen(){
+ const lock=wakeLock; wakeLock=null;
+ if(lock) lock.release().catch(()=>{});
+}
 async function enterLock(){
+ if(locked) return;
+ locked=true;
+ const current=++session;
  ensureAudio();
- try{ await document.documentElement.requestFullscreen(); }catch{}
- try{ await navigator.keyboard.lock(); }catch{}
- try{ navigator.wakeLock.request("screen"); }catch{}
- locked=true; document.getElementById("lockScreen").classList.add("hidden");
- buildPiano(); updateUI();
+ document.getElementById("lockScreen").classList.add("hidden");
+ buildPiano(); updateUI(); keepAwake();
+ try {
+   await document.documentElement.requestFullscreen();
+   if(!locked || session!==current){
+     if(!locked && document.fullscreenElement) await document.exitFullscreen();
+     return;
+   }
+   if(document.fullscreenElement && navigator.keyboard?.lock){
+     await navigator.keyboard.lock(playKeys);
+     if(!locked) navigator.keyboard.unlock();
+   }
+ } catch { /* piano also works outside fullscreen */ }
 }
 function exitLock(){
- locked=false; document.getElementById("lockScreen").classList.remove("hidden");
- try{ if(document.fullscreenElement) document.exitFullscreen(); }catch{}
- try{ document.exitPointerLock(); }catch{}
- try{ navigator.keyboard.unlock(); }catch{}
+ locked=false; session++;
+ heldKeys.clear(); unlockBuffer=""; exitTaps=0;
+ releaseScreen();
+ if(masterGain) masterGain.gain.value=0;
+ document.getElementById("exitBtn").textContent="UNLOCK";
+ document.getElementById("lockScreen").classList.remove("hidden");
+ if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+ try{ navigator.keyboard?.unlock(); }catch{}
 }
+function changeMode(enabled){
+ freePlay=enabled; combo=0;
+ const btn=document.getElementById("freePlay");
+ btn.setAttribute("aria-pressed",String(enabled));
+ btn.classList.toggle("active",enabled);
+ updateUI(); highlightNext();
+}
+document.getElementById("freePlay").onclick=()=>changeMode(!freePlay);
 let heldKeys=new Set(); let unlockBuffer=""; let exitTaps=0, lastTap=0;
 document.addEventListener("keydown", (ev)=>{
- if(!locked) return; if(ev.repeat) return; if(heldKeys.has(ev.code)) return; heldKeys.add(ev.code);
+ if(!locked) return;
+ if(ev.key==="Escape"){ exitLock(); return; }
+ ev.preventDefault();
+ if(ev.repeat) return; if(heldKeys.has(ev.code)) return; heldKeys.add(ev.code);
  ev.preventDefault(); ev.stopPropagation();
  unlockBuffer=(unlockBuffer+ev.key.toLowerCase()).slice(-6);
  if(unlockBuffer==="unlock") { exitLock(); unlockBuffer=""; return; }
@@ -297,11 +396,20 @@ document.addEventListener("keydown", (ev)=>{
 document.addEventListener("keyup", e=>{ heldKeys.delete(e.code); if(locked){ e.preventDefault(); e.stopPropagation(); }},{capture:true});
 document.addEventListener("keypress", e=>{ if(locked){ e.preventDefault(); e.stopPropagation(); }},{capture:true});
 document.addEventListener("contextmenu", e=>{ if(locked) e.preventDefault(); });
-document.addEventListener("mousedown", e=>{ if(!locked) return; if(e.target.closest("#controls, #songs, .topbar")) return; nextNote(e); });
-document.addEventListener("touchstart", e=>{ if(!locked) return; if(e.target.closest("#controls, #songs, .topbar")) return; e.preventDefault(); const t=e.touches[0]; nextNote(t); },{passive:false});
+document.addEventListener("pointerdown", e=>{
+ if(!locked || e.target.closest("#controls, #songs, .topbar")) return;
+ e.preventDefault();
+ nextNote(e);
+});
 window.addEventListener("blur", ()=> heldKeys.clear());
-window.addEventListener("beforeunload", e=>{ if(locked){ e.preventDefault(); e.returnValue=""; }});
-document.addEventListener("fullscreenchange", ()=>{ if(locked && !document.fullscreenElement){ setTimeout(()=>{ if(locked) document.documentElement.requestFullscreen().catch(()=>{}); },300); }});
+window.addEventListener("pagehide", exitLock);
+document.addEventListener("visibilitychange", ()=>{
+ if(document.hidden){ heldKeys.clear(); releaseScreen(); }
+ else keepAwake();
+});
+document.addEventListener("fullscreenchange", ()=>{
+ if(locked && !document.fullscreenElement) exitLock();
+});
 document.getElementById("enterBtn").onclick=enterLock;
 document.getElementById("lockScreen").onclick=(e)=>{ if(e.target.id==="lockScreen") enterLock(); };
 document.getElementById("exitBtn").onclick=()=>{
@@ -312,10 +420,10 @@ document.getElementById("exitBtn").onclick=()=>{
 };
 // app click removed - mousedown/touchstart handles taps (prevents double note)
 function renderControls(){
- const sg=document.getElementById("soundGroup"); if(sg){ sg.innerHTML='<label>SOUND</label>'; Object.keys(SOUNDS).forEach(k=>{ const b=document.createElement("button"); b.className="ctrlBtn"+(k===soundKey?" active":""); b.textContent=SOUNDS[k].emoji+" "+k; b.onclick=(e)=>{ e.stopPropagation(); soundKey=k; localStorage.setItem("baby-sound",k); sg.querySelectorAll(".ctrlBtn").forEach(x=>x.classList.remove("active")); b.classList.add("active"); buildPiano(); }; sg.appendChild(b); }); }
- const ig=document.getElementById("intensityGroup"); if(ig){ ig.innerHTML='<label>INTENSITY</label>'; Object.keys(INTENSITY).forEach(k=>{ const b=document.createElement("button"); b.className="ctrlBtn"+(k===intensityKey?" active":""); b.textContent=INTENSITY[k].label; b.onclick=(e)=>{ e.stopPropagation(); intensityKey=k; localStorage.setItem("baby-intensity",k); ig.querySelectorAll(".ctrlBtn").forEach(x=>x.classList.remove("active")); b.classList.add("active"); }; ig.appendChild(b); }); }
- const songsDiv=document.getElementById("songs"); songsDiv.innerHTML=""; Object.keys(SONGS).forEach(k=>{ const b=document.createElement("button"); b.className="songBtn"+(k===songKey?" active":""); b.textContent=k; b.onclick=(e)=>{ e.stopPropagation(); songKey=k; idx=0; combo=0; document.querySelectorAll(".songBtn").forEach(x=>x.classList.remove("active")); b.classList.add("active"); updateUI(); highlightNext(); }; songsDiv.appendChild(b); });
- const vol=document.getElementById("vol"), vv=document.getElementById("volVal"); if(vol){ vol.value=volume; vv.textContent=volume+"%"; vol.oninput=()=>{ volume=parseInt(vol.value); vv.textContent=volume+"%"; localStorage.setItem("baby-vol",volume); if(masterGain) masterGain.gain.value=volume/100; ensureAudio(); }; }
+ const sg=document.getElementById("soundGroup"); if(sg){ sg.innerHTML='<label>SOUND</label>'; Object.keys(SOUNDS).forEach(k=>{ const b=document.createElement("button"); b.className="ctrlBtn"+(k===soundKey?" active":""); b.textContent=SOUNDS[k].emoji+" "+k; b.onclick=(e)=>{ e.stopPropagation(); soundKey=k; persist("baby-sound",k); sg.querySelectorAll(".ctrlBtn").forEach(x=>x.classList.remove("active")); b.classList.add("active"); buildPiano(); }; sg.appendChild(b); }); }
+ const ig=document.getElementById("intensityGroup"); if(ig){ ig.innerHTML='<label>INTENSITY</label>'; Object.keys(INTENSITY).forEach(k=>{ const b=document.createElement("button"); b.className="ctrlBtn"+(k===intensityKey?" active":""); b.textContent=INTENSITY[k].label; b.onclick=(e)=>{ e.stopPropagation(); intensityKey=k; persist("baby-intensity",k); ig.querySelectorAll(".ctrlBtn").forEach(x=>x.classList.remove("active")); b.classList.add("active"); }; ig.appendChild(b); }); }
+ const songsDiv=document.getElementById("songs"); songsDiv.innerHTML=""; Object.keys(SONGS).forEach(k=>{ const b=document.createElement("button"); b.className="songBtn"+(k===songKey?" active":""); b.textContent=k; b.onclick=(e)=>{ e.stopPropagation(); songKey=k; idx=0; changeMode(false); document.querySelectorAll(".songBtn").forEach(x=>x.classList.remove("active")); b.classList.add("active"); updateUI(); highlightNext(); }; songsDiv.appendChild(b); });
+ const vol=document.getElementById("vol"), vv=document.getElementById("volVal"); if(vol){ vol.value=volume; vv.textContent=volume+"%"; vol.oninput=()=>{ volume=parseInt(vol.value); vv.textContent=volume+"%"; persist("baby-vol",volume); if(masterGain) masterGain.gain.value=volume/100; ensureAudio(); }; }
 }
 renderControls();
 const sC=document.getElementById("stars");

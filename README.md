@@ -16,8 +16,8 @@ Tap `Lock` to enter fullscreen kiosk mode. Every key, tap, or keyboard press adv
 
 - **One Key Melody** — any key plays the *next* correct note (twinkle, etc.) so toddlers sound musical instantly
 - **Baby Piano Game** designed for 1-4 year olds: huge colorful keys, emojis, particles, vibration
-- **Preschool Locked Screen Game** — locks Back / Refresh / Esc, fullscreen + keyboard lock + wake lock
-- **Parent Unlock** — tap 🔒 UNLOCK 5× or type `unlock` to exit (kids can't accidentally leave)
+- **Free play** lets fingers play separate keys, or use A S D F G H J K for one octave. Switch back to resume the melody.
+- **Parent Unlock** supports five taps, typing `unlock`, or Escape. Fullscreen and screen wake are optional browser features.
 - **Zero friction** — 100% free, no login, no ads, no tracking, works offline after load
 - **Educational** — pitch-to-position mapping, lyrics display, song progress
 
@@ -42,7 +42,7 @@ npx serve .
 ```
 
 - No build step, no dependencies
-- Locked kiosk: `requestFullscreen()` + `navigator.keyboard.lock()` + `wakeLock`
+- Run `node --test tests/piano.test.cjs` to check mode switching, key repeat, late wake locks and both delivery copies.
 - Responsive, installable, works on phones/tablets/laptops
 - Topics: `baby-game` `toddler-piano` `keyboard-masher` `kids-game` `web-audio`
 
