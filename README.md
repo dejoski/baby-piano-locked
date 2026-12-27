@@ -2,7 +2,7 @@
 
 **Live Demo → https://dejoski.github.io/baby-piano-locked/**
 
-A **free baby games** piano for toddlers: **every tap plays the next note** — pitch-correct, zero-logins, no ads, no paywalls. Perfect **toddler keyboard masher** and **preschool locked screen game** that turns random banging into real songs.
+A **free baby games** piano for toddlers: **every tap plays the next note** — pitch-correct, zero-logins, no ads, no paywalls. A **toddler keyboard masher** with fullscreen play mode where supported that turns random banging into real songs.
 
 > Built because everything else had ads or required a login. This is just piano.
 
@@ -10,15 +10,15 @@ A **free baby games** piano for toddlers: **every tap plays the next note** — 
 
 👉 **[Play Baby Piano Locked — Free](https://dejoski.github.io/baby-piano-locked/)**
 
-Tap `Lock` to enter fullscreen kiosk mode. Every key, tap, or keyboard press advances the melody. Low notes on the LEFT, high notes on the RIGHT with a bouncing star guide.
+Tap `TAP TO PLAY` to start play mode, with fullscreen where supported. Each fresh key press or tap in the play area advances the melody. This is not a device lock: save your work, close private tabs and stay nearby. Low notes on the LEFT, high notes on the RIGHT with a bouncing star guide.
 
 ## Why Parents Love It
 
 - **One Key Melody** — any key plays the *next* correct note (twinkle, etc.) so toddlers sound musical instantly
 - **Baby Piano Game** designed for 1-4 year olds: huge colorful keys, emojis, particles, vibration
-- **Preschool Locked Screen Game** — locks Back / Refresh / Esc, fullscreen + keyboard lock + wake lock
-- **Parent Unlock** — tap 🔒 UNLOCK 5× or type `unlock` to exit (kids can't accidentally leave)
-- **Zero friction** — 100% free, no login, no ads, no tracking, works offline after load
+- **Fullscreen play mode** — requests fullscreen, keyboard lock and wake lock where supported. It may catch some shortcuts, but the browser or operating system can still exit.
+- **Parent Unlock** — tap 🔒 UNLOCK 5× in quick succession or type `unlock` to exit play mode.
+- **Zero friction** — 100% free, no login, no ads, no in-app tracking. The app is a self-contained HTML file; offline reopening of the web page is not guaranteed.
 - **Educational** — pitch-to-position mapping, lyrics display, song progress
 
 ## Songs Included
@@ -42,8 +42,8 @@ npx serve .
 ```
 
 - No build step, no dependencies
-- Locked kiosk: `requestFullscreen()` + `navigator.keyboard.lock()` + `wakeLock`
-- Responsive, installable, works on phones/tablets/laptops
+- Play mode requests `requestFullscreen()` + `navigator.keyboard.lock()` + `wakeLock`; availability varies by browser and device.
+- Responsive layout designed for phones/tablets/laptops; browser installation is not guaranteed.
 - Topics: `baby-game` `toddler-piano` `keyboard-masher` `kids-game` `web-audio`
 
 ## SEO / Keywords
