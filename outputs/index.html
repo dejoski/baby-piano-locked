@@ -300,6 +300,7 @@ document.addEventListener("contextmenu", e=>{ if(locked) e.preventDefault(); });
 document.addEventListener("mousedown", e=>{ if(!locked) return; if(e.target.closest("#controls, #songs, .topbar")) return; nextNote(e); });
 document.addEventListener("touchstart", e=>{ if(!locked) return; if(e.target.closest("#controls, #songs, .topbar")) return; e.preventDefault(); const t=e.touches[0]; nextNote(t); },{passive:false});
 window.addEventListener("blur", ()=> heldKeys.clear());
+document.addEventListener("visibilitychange", ()=>{ if(document.hidden) heldKeys.clear(); });
 window.addEventListener("beforeunload", e=>{ if(locked){ e.preventDefault(); e.returnValue=""; }});
 document.addEventListener("fullscreenchange", ()=>{ if(locked && !document.fullscreenElement){ setTimeout(()=>{ if(locked) document.documentElement.requestFullscreen().catch(()=>{}); },300); }});
 document.getElementById("enterBtn").onclick=enterLock;
